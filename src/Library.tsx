@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { useRef, useState } from 'preact/hooks'
 import { memo } from 'preact/compat'
 import {
   Check,
@@ -115,17 +115,12 @@ export function Library({
   }
   const actions = useRef({ favourite, view: setView, pick, startDrag })
   actions.current = { favourite, view: setView, pick, startDrag }
-  useLayoutEffect(() => {
-    if (!current || deleting) return
-    function review(e: KeyboardEvent) {
-      if (e.ctrlKey || e.metaKey || e.altKey || !current) return
-      if (e.key === 'ArrowLeft' && index > 0) setView(album.photos[index - 1].id)
-      if (e.key === 'ArrowRight' && index + 1 < album.photos.length) setView(album.photos[index + 1].id)
-      if (e.key.toLowerCase() === 'f' && !e.repeat) favourite(current)
-    }
-    window.addEventListener('keydown', review)
-    return () => window.removeEventListener('keydown', review)
-  })
+  function review(e: KeyboardEvent) {
+    if (deleting || e.ctrlKey || e.metaKey || e.altKey || !current) return
+    if (e.key === 'ArrowLeft' && index > 0) setView(album.photos[index - 1].id)
+    if (e.key === 'ArrowRight' && index + 1 < album.photos.length) setView(album.photos[index + 1].id)
+    if (e.key.toLowerCase() === 'f' && !e.repeat) favourite(current)
+  }
   return (
     <aside class="library" aria-label="Photo library">
       <div class="library-head">
@@ -204,7 +199,12 @@ export function Library({
         <progress max={album.photos.length || 1} value={used.size} />
       </div>
       {current && (
-        <Modal title={deleting ? 'Remove photo?' : current.name} close={close} wide={!deleting}>
+        <Modal
+          title={deleting ? 'Remove photo?' : current.name}
+          close={close}
+          wide={!deleting}
+          onKeyDown={review}
+        >
           {deleting ? (
             <>
               <p>

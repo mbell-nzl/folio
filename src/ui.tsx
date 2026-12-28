@@ -1,5 +1,5 @@
 import type { ComponentChildren, JSX } from 'preact'
-import { useEffect, useRef } from 'preact/hooks'
+import { useLayoutEffect, useRef } from 'preact/hooks'
 import { X } from 'lucide-preact'
 import type { Area, Slot } from './model'
 
@@ -12,15 +12,17 @@ export function Modal({
   title,
   close,
   children,
+  onKeyDown,
   wide = false,
 }: {
   title: string
   close?: () => void
   children: ComponentChildren
+  onKeyDown?: (e: KeyboardEvent) => void
   wide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
     return () => dialog.close()
@@ -30,6 +32,10 @@ export function Modal({
       ref={ref}
       aria-label={title}
       class={wide ? 'wide' : ''}
+      onKeyDown={(e) => {
+        e.stopPropagation()
+        onKeyDown?.(e)
+      }}
       onCancel={(e) => {
         e.preventDefault()
         close?.()
