@@ -9,6 +9,9 @@ function complete(tx: IDBTransaction) {
   return new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve()
     tx.onabort = () => reject(tx.error ?? Error('Storage transaction cancelled'))
+    // All writes are queued now. Start committing before a fast reload can
+    // discard the event loop that would otherwise auto-commit the transaction.
+    if (tx.mode === 'readwrite') tx.commit()
   })
 }
 

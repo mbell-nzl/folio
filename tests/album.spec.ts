@@ -199,7 +199,8 @@ test('a failed image write stops import without saving broken photo references',
     const original = IDBObjectStore.prototype.put
     IDBObjectStore.prototype.put = function (...args) {
       const result = original.apply(this, args)
-      if (this.name === 'images') result.onsuccess = () => this.transaction.abort()
+      // Queue a conflicting insert so the database rejects the whole write.
+      if (this.name === 'images') this.add(...args)
       return result
     }
   })
