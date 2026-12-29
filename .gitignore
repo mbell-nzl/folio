@@ -2,3 +2,19 @@ node_modules/
 dist/
 test-results/
 playwright-report/
+
+# Local credentials and environment settings
+.env
+.env.*
+!.env.example
+.aws/
+.ssh/
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local originals and exported print lists
+/photos/
+* - prints.csv
