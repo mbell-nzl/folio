@@ -253,3 +253,115 @@ test('keyboard review ranks successive photos and leaves the spread in place', a
   await expect(button(page, 'Favourite Italy_002.jpg')).toHaveAttribute('aria-pressed', 'true')
   await expect(button(page, 'Page 4 layout')).toBeVisible()
 })
+
+test('a landscape page keeps four landscape prints next to a portrait page, including on reload', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await button(page, 'Go to page 3').click()
+  const paper = page.locator('.paper').last()
+  const neighbour = page.locator('.paper').first()
+  const aspect = async (locator: typeof paper) =>
+    locator.evaluate((el) => el.clientWidth / el.clientHeight)
+  const ids = await paper.locator('img').evaluateAll((imgs) => imgs.map((i) => i.getAttribute('src')))
+  await expect(button(page, 'Rotate page 3')).toBeVisible()
+  await button(page, 'Rotate page 3').click()
+  expect(await aspect(paper)).toBeCloseTo(1.3, 2)
+  expect(await aspect(neighbour)).toBeCloseTo(10 / 13, 2)
+  await expect(paper.locator('.slot')).toHaveCount(4)
+  for (const slot of await paper.locator('.slot').all()) expect(await aspect(slot)).toBeCloseTo(1.5, 1)
+  expect(
+    await paper.locator('img').evaluateAll((imgs) => imgs.map((i) => i.getAttribute('src'))),
+  ).toEqual(ids)
+  expect(await aspect(button(page, 'Go to page 3').locator('.mini'))).toBeCloseTo(1.3, 1)
+  await button(page, 'Undo').click()
+  expect(await aspect(paper)).toBeCloseTo(10 / 13, 2)
+  await button(page, 'Redo').click()
+  await expect(page.getByText('Saved locally')).toBeVisible()
+  await page.reload()
+  await button(page, 'Preview').click()
+  expect(await aspect(paper)).toBeCloseTo(1.3, 2)
+  await button(page, 'Exit preview').click()
+  await button(page, 'Print list').click()
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    button(page, 'Download CSV').click(),
+  ])
+  const csv = await readFile(await download.path(), 'utf8')
+  expect(csv).toContain('"3","1","Italy_022.jpg","6","4","6.625","0.875"')
+  await button(page, 'Close').click()
+  await page.setViewportSize({ width: 375, height: 800 })
+  await button(page, 'Page 3 layout').click()
+  await expect(button(page, 'Landscape')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, 'Portrait').click()
+  await button(page, 'Apply layout').click()
+  expect(await aspect(paper)).toBeCloseTo(10 / 13, 1)
+})
+
+test('placed image turns and flips independently, stays cropped and exports after a reload', async ({
+  page,
+}) => {
+  await newAlbum(page)
+  await create(page)
+  await page.locator('input[type=file]').setInputFiles([await file('coast.webp', 7)])
+  for (const slot of (await slots(page).all()).slice(0, 2)) {
+    await button(page, 'Select coast.webp').click()
+    await slot.click()
+  }
+  const first = slots(page).first()
+  const image = first.locator('img')
+  await first.click()
+  await button(page, 'Rotate photo clockwise').click()
+  const rect = await first.boundingBox()
+  const turned = await image.boundingBox()
+  expect(turned!.width).toBeCloseTo(rect!.width, 0)
+  expect(turned!.height).toBeCloseTo(rect!.height, 0)
+  expect(await image.evaluate((img) => img.clientWidth)).toBeCloseTo(rect!.height, 0)
+  await button(page, 'Edit print').click()
+  await button(page, 'Flip horizontally').click()
+  await page.getByLabel('Horizontal', { exact: true }).fill('20')
+  await page.getByLabel('Vertical', { exact: true }).fill('70')
+  await page.getByLabel('Zoom', { exact: true }).fill('1.5')
+  await button(page, 'Apply changes').click()
+  await expect(page.getByText('Saved locally')).toBeVisible()
+  await page.reload()
+  await expect(image).toHaveCSS('transform', 'matrix(1.5, 0, 0, 1.5, 0, 0)')
+  await button(page, 'Print list').click()
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    button(page, 'Download CSV').click(),
+  ])
+  const csv = await readFile(await download.path(), 'utf8')
+  const lines = csv.split('\r\n')
+  expect(lines[1]).toContain('"1.5","20","70"')
+  expect(lines[1]).toMatch(/"0","90","Yes","No"$/)
+  expect(lines[2]).toMatch(/"0","0","No","No"$/)
+})
+
+test('landscape custom grids use the visible rows, columns and measurements', async ({ page }) => {
+  await page.goto('/')
+  await button(page, 'Go to page 11').click()
+  await button(page, 'Page 11 layout').click()
+  await button(page, 'Landscape').click()
+  await button(page, 'Custom grid').click()
+  await page.getByLabel('Columns').fill('2')
+  await page.getByLabel('Rows').fill('1')
+  await button(page, 'Apply layout').click()
+  const sheet = page.locator('.paper').last()
+  const boxes = await sheet
+    .locator('.slot')
+    .evaluateAll((slots) => slots.map((s) => s.getBoundingClientRect()))
+  expect(boxes).toHaveLength(2)
+  expect(boxes[0].width / boxes[0].height).toBeCloseTo(1.5, 2)
+  expect(boxes[0].y).toBeCloseTo(boxes[1].y, 2)
+  await sheet.locator('.slot').first().click()
+  await button(page, 'Size & position').click()
+  await expect(page.getByLabel('Width (in)', { exact: true })).toHaveValue('6')
+  await page.getByLabel('Top (in)', { exact: true }).fill('1')
+  await button(page, 'Apply changes').click()
+  await button(page, 'Rotate page 11').click()
+  await sheet.locator('.slot').first().click()
+  await button(page, 'Size & position').click()
+  await expect(page.getByLabel('Left (in)', { exact: true })).toHaveValue('1')
+  await expect(page.getByLabel('Width (in)', { exact: true })).toHaveValue('4')
+})

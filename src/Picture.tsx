@@ -59,14 +59,33 @@ export function Picture({ id, small = false, crop }: { id: string; small?: boole
     transformOrigin: pos,
     transform: crop && crop.zoom !== 1 ? 'scale(' + crop.zoom + ')' : undefined,
   }
-  if (photo?.sample != null)
-    return (
+  const image =
+    photo?.sample != null ? (
       <img
         draggable={false}
         alt=""
         style={style}
         src={small ? '/demo/thumb/' + photo.sample + '.jpg' : '/demo/' + photo.sample + '.webp'}
       />
+    ) : (
+      <BlobImage key={id} project={project} id={id} small={small} style={style} />
     )
-  return <BlobImage key={id} project={project} id={id} small={small} style={style} />
+  if (!crop) return image
+  const { rotation = 0, flipX, flipY } = crop
+  // Fit before rotating so an odd quarter-turn still covers the full print.
+  return (
+    <span class="photo-frame">
+      <span
+        class="photo-orientation"
+        style={{
+          width: rotation % 180 ? '100cqh' : '100%',
+          height: rotation % 180 ? '100cqw' : '100%',
+          transform:
+            'scale(' + (flipX ? -1 : 1) + ',' + (flipY ? -1 : 1) + ') rotate(' + rotation + 'deg)',
+        }}
+      >
+        {image}
+      </span>
+    </span>
+  )
 }

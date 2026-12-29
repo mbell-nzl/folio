@@ -1,5 +1,5 @@
 import { Download, Heart, Printer } from 'lucide-preact'
-import { manifest, type Project } from './model'
+import { manifest, panAxes, type Project } from './model'
 import { Picture } from './Picture'
 import { Modal } from './ui'
 
@@ -23,6 +23,10 @@ export function PrintList({ album, close }: { album: Project; close: () => void 
         'Horizontal (%)',
         'Vertical (%)',
         'Favourite',
+        'Page clockwise (degrees)',
+        'Photo clockwise (degrees)',
+        'Flip horizontally',
+        'Flip vertically',
       ],
       ...prints.map(({ page, index, name, slot: s, favourite }) => [
         page,
@@ -33,9 +37,12 @@ export function PrintList({ album, close }: { album: Project; close: () => void 
         s.x,
         s.y,
         s.frame!.zoom,
-        s.frame!.panX,
-        s.frame!.panY,
+        ...panAxes(s.frame!).map(([key, reverse]) => (reverse ? 100 - s.frame![key] : s.frame![key])),
         favourite ? 'Yes' : 'No',
+        album.pages[page - 1].turned ? 90 : 0,
+        s.frame!.rotation ?? 0,
+        s.frame!.flipX ? 'Yes' : 'No',
+        s.frame!.flipY ? 'Yes' : 'No',
       ]),
     ]
     const csv = rows
@@ -85,7 +92,10 @@ export function PrintList({ album, close }: { album: Project; close: () => void 
             <tbody>
               {prints.map((p) => (
                 <tr>
-                  <td>{p.page}</td>
+                  <td>
+                    {p.page}
+                    {album.pages[p.page - 1].turned ? ' ↻ 90°' : ''}
+                  </td>
                   <td>
                     <div class="row">
                       <span class="list-image" style={{ aspectRatio: String(p.slot.w / p.slot.h) }}>
@@ -98,6 +108,9 @@ export function PrintList({ album, close }: { album: Project; close: () => void 
                   <td>{p.size}″</td>
                   <td>
                     {p.slot.w > p.slot.h ? 'Landscape' : p.slot.w === p.slot.h ? 'Square' : 'Portrait'}
+                    {p.slot.frame?.rotation ? <div>Rotate {p.slot.frame.rotation}° CW</div> : null}
+                    {p.slot.frame?.flipX && <div>Flip horizontally</div>}
+                    {p.slot.frame?.flipY && <div>Flip vertically</div>}
                   </td>
                 </tr>
               ))}

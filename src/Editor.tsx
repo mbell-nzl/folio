@@ -11,6 +11,8 @@ import {
   Minus,
   Plus,
   Ruler,
+  RotateCw,
+  RotateCcw,
   Trash2,
   WandSparkles,
   X,
@@ -24,6 +26,10 @@ import {
   sizeOf,
   slotAt,
   spread,
+  setPage,
+  setSlot,
+  turnPhoto,
+  viewPage,
   type Position,
   type Project,
 } from './model'
@@ -65,7 +71,10 @@ export function Editor({ album, edit, preview, add, notify, ...library }: Editor
       ? selection
       : undefined
   const slot = selected && slotAt(album, selected)
-  const ratio = album.width / album.height
+  const sheets = visible.map((n) => viewPage(album, album.pages[n - 1]))
+  const height = Math.max(...sheets.map((s) => s.height))
+  const ratio = sheets.reduce((sum, s) => sum + s.width, 0) / height
+  const separate = sheets.some((s) => s.height !== height)
   const prev = visible[0] - 1,
     next = visible.at(-1)! + 1
   const busy = !!library.progress
@@ -78,6 +87,15 @@ export function Editor({ album, edit, preview, add, notify, ...library }: Editor
   function apply(p: Project) {
     edit(p)
     select(undefined)
+  }
+  function rotatePage(n: number) {
+    const page = album.pages[n - 1]
+    edit(setPage(album, n, { ...page, turned: !page.turned }))
+    go(n)
+  }
+  function rotateSelectedPhoto() {
+    if (!selected || !slot?.frame) return
+    edit(setSlot(album, selected, { ...slot, frame: turnPhoto(slot.frame, 90) }))
   }
   function assign(to: Position, src: Selection) {
     const swapping = typeof src === 'object'
@@ -199,12 +217,17 @@ export function Editor({ album, edit, preview, add, notify, ...library }: Editor
                         {slot.frame ? 'Edit print' : 'Size & position'}
                       </button>
                       {slot.frame && (
-                        <IconButton
-                          label="Remove from page"
-                          onClick={() => apply(place(album, selected, null))}
-                        >
-                          <Trash2 />
-                        </IconButton>
+                        <>
+                          <IconButton label="Rotate photo clockwise" onClick={rotateSelectedPhoto}>
+                            <RotateCw />
+                          </IconButton>
+                          <IconButton
+                            label="Remove from page"
+                            onClick={() => apply(place(album, selected, null))}
+                          >
+                            <Trash2 />
+                          </IconButton>
+                        </>
                       )}
                       <span class="guidance">
                         {slot.frame
@@ -262,13 +285,17 @@ export function Editor({ album, edit, preview, add, notify, ...library }: Editor
               if (e.currentTarget === e.target) select(undefined)
             }}
           >
-            <div class="book-wrap" style={{ '--aspect': ratio * visible.length, '--zoom': scale / 100 }}>
-              <div class="book" style={{ aspectRatio: String(ratio * visible.length) }}>
-                {visible.map((n) => {
-                  const page = album.pages[n - 1]
+            <div class="book-wrap" style={{ '--aspect': ratio, '--zoom': scale / 100 }}>
+              <div class={'book' + (separate ? ' separate' : '')} style={{ aspectRatio: String(ratio) }}>
+                {visible.map((n, index) => {
+                  const page = sheets[index]
                   return (
                     <div
-                      class={'paper ' + (visible.length === 1 ? 'single' : n % 2 ? 'right' : 'left')}
+                      class={
+                        'paper ' +
+                        (visible.length === 1 || separate ? 'single' : n % 2 ? 'right' : 'left')
+                      }
+                      style={{ flexGrow: page.width, height: (100 * page.height) / height + '%' }}
                       key={n}
                       aria-label={'Page ' + n}
                       onClick={(e) => {
@@ -302,7 +329,7 @@ export function Editor({ album, edit, preview, add, notify, ...library }: Editor
                               (dragOver && same(dragOver, pos) ? ' drop' : '') +
                               (s.frame ? ' filled' : '')
                             }
-                            style={bounds(album, s)}
+                            style={bounds(page, s)}
                             draggable={!preview && !!s.frame}
                             onClick={() => chooseSlot(pos)}
                             onDragStart={(e) => startDrag(e, pos)}
@@ -340,15 +367,20 @@ export function Editor({ album, edit, preview, add, notify, ...library }: Editor
                 })}
               </div>
               <div class="page-labels">
-                {visible.map((n) => (
-                  <div>
+                {visible.map((n, index) => (
+                  <div key={n} style={{ flexGrow: sheets[index].width }}>
                     {preview ? (
                       <span>Page {n}</span>
                     ) : (
-                      <button aria-label={'Page ' + n + ' layout'} onClick={() => showLayout(n)}>
-                        Page {n}
-                        <Ellipsis />
-                      </button>
+                      <>
+                        <button aria-label={'Page ' + n + ' layout'} onClick={() => showLayout(n)}>
+                          Page {n}
+                          <Ellipsis />
+                        </button>
+                        <IconButton label={'Rotate page ' + n} onClick={() => rotatePage(n)}>
+                          {album.pages[n - 1].turned ? <RotateCcw /> : <RotateCw />}
+                        </IconButton>
+                      </>
                     )}
                   </div>
                 ))}

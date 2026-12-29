@@ -20,6 +20,12 @@ Use the same address and browser profile each time. Projects, placements and com
 6. Choose the **Page …** control below either page to change its layout. Extra photos return to the library. Select a print and **Edit print** to change its size, orientation, position or crop. Drag it within the small page diagram for precise placement. **Show sizes** overlays the dimensions. Backspace or Delete removes a selected placement. Ctrl/Cmd+Z undoes an edit and Shift+Ctrl/Cmd+Z redoes it.
 7. Use **All pages** to jump to a page, the arrow keys to turn pages and **Preview** to check a spread. **Print list** groups totals by size and flags missed favourites. Print the checklist or download the CSV. Each placement is one copy. Match the crop on the original at the print lab.
 
+## Rotate pages and photos
+
+- **Whole page** — Click the curved arrow beside a page number, or open **Page …** and choose **Portrait** or **Landscape**. A four-print page switches between four upright 4 × 6 slots and four horizontal 6 × 4 slots. Photos stay upright and the facing page keeps its own orientation.
+- **One photo** — Select a placed photo and click the curved arrow in the toolbar to turn it 90° clockwise. **Edit print** also lets you turn it anticlockwise or flip it horizontally or vertically. The change affects only that copy. To change the paper shape, swap the width and height under **Print size**.
+- **Before printing** — Check each crop after turning a page. The CSV gives measurements from the top left of the page as shown. Match the photo rotation first, then the flips and crop. Keep your original files for the lab.
+
 ## WHSmith preset
 
 [Whitcoulls](https://www.whitcoulls.co.nz/whsmith-photo-album-self-adhesive-25-white-leaves-200-photos-black-5940292) lists 25 leaves and up to 200 prints measuring 6 × 4 inches. Folio counts both sides, with page 1 on its own and the first facing spread on pages 2 and 3. The initial **10 × 13 inch usable area is an estimate**. Measure your album before ordering.

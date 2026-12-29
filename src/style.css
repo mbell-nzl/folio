@@ -352,6 +352,20 @@ p {
   background: linear-gradient(25deg, transparent 65%, #0002);
   pointer-events: none;
 }
+.photo-frame {
+  display: grid;
+  place-items: center;
+  grid-template: 100% / 100%;
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  flex: none;
+}
+.photo-orientation {
+  min-width: 0;
+  min-height: 0;
+}
 .photo img,
 .slot img,
 .mini img,
@@ -579,8 +593,12 @@ progress::-webkit-progress-value {
 }
 .book {
   display: flex;
+  align-items: center;
   position: relative;
   width: 100%;
+}
+.book:not(.separate),
+.book.separate .paper {
   background: white;
   border-radius: 4px;
   box-shadow:
@@ -591,6 +609,12 @@ progress::-webkit-progress-value {
     0 8px 0 -2px #b2b5bc,
     0 12px 22px -7px #20233533,
     0 20px 45px -20px #2f364a33;
+}
+.book.separate .paper:first-child {
+  transform: translateX(-5px);
+}
+.book.separate .paper:last-child {
+  transform: translateX(5px);
 }
 .paper {
   position: relative;
@@ -685,6 +709,10 @@ progress::-webkit-progress-value {
 }
 .page-labels > div {
   flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
   font-size: 13px;
   color: #616977;
 }
@@ -694,6 +722,15 @@ progress::-webkit-progress-value {
 }
 .page-labels button svg {
   width: 16px;
+}
+.page-labels button.icon {
+  padding: 0;
+  width: 30px;
+  height: 30px;
+  color: inherit;
+}
+.page-labels button.icon:hover {
+  color: var(--blue);
 }
 .turn {
   width: 39px;
@@ -785,7 +822,6 @@ progress::-webkit-progress-value {
 }
 .thumbs .mini {
   height: 69px;
-  max-width: 96px;
 }
 .thumbs button[aria-current='true'] {
   color: var(--blue);
@@ -926,6 +962,30 @@ select {
   background: white;
   box-shadow: 0 1px 4px #2733441f;
   color: var(--ink);
+}
+.orientation {
+  margin: 16px 0;
+}
+.orientation .seg button {
+  gap: 5px;
+  padding: 7px;
+}
+.photo-tools .row {
+  gap: 3px;
+}
+.photo-tools .icon[aria-pressed='true'] {
+  color: var(--blue);
+  background: var(--tint);
+}
+@media (max-width: 430px) {
+  .orientation {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .orientation .seg button {
+    flex: 1;
+  }
 }
 .seg.pages button {
   flex: 1;
@@ -1422,6 +1482,7 @@ td .red {
   .page-labels button {
     font-size: 12px;
     gap: 4px;
+    padding: 6px 3px;
   }
   .page-labels button svg {
     width: 14px;

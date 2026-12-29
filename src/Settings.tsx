@@ -4,6 +4,7 @@ import {
   arrange,
   configure,
   presets,
+  viewPage,
   round,
   type Area,
   type Grid,
@@ -95,14 +96,19 @@ export function LayoutOptions({
   area,
   layout,
   select,
+  turned = false,
 }: {
   area: Area
   layout: Layout
   select: (value: Layout) => void
+  turned?: boolean
 }) {
-  const custom = typeof layout === 'object'
+  const transpose = ({ cols, rows, w, h }: Grid) => ({ cols: rows, rows: cols, w: h, h: w })
+  const custom = typeof layout === 'object' ? (turned ? transpose(layout) : layout) : null
   function update(key: keyof Grid, n: number) {
-    if (custom) select({ ...layout, [key]: n })
+    if (!custom) return
+    const grid = { ...custom, [key]: n }
+    select(turned ? transpose(grid) : grid)
   }
   return (
     <>
@@ -110,6 +116,7 @@ export function LayoutOptions({
         {(Object.keys(presets) as (keyof typeof presets)[]).map((key) => {
           const slots = arrange(area, key)
           const example = slots ? area : { width: 10, height: 13 }
+          const diagram = viewPage(example, { turned, slots: slots ?? arrange(example, key)! })
           return (
             <button
               key={key}
@@ -119,15 +126,15 @@ export function LayoutOptions({
               title={!slots ? 'Prints do not fit this area' : presets[key]}
               onClick={() => select(key)}
             >
-              <Diagram area={example} slots={slots ?? arrange(example, key)!} />
+              <Diagram area={diagram} slots={diagram.slots} />
               <span>{presets[key]}″</span>
             </button>
           )
         })}
         <button
           type="button"
-          aria-pressed={custom}
-          onClick={() => select({ cols: 1, rows: 1, w: 6, h: 4 })}
+          aria-pressed={!!custom}
+          onClick={() => select({ cols: 1, rows: 1, w: turned ? 4 : 6, h: turned ? 6 : 4 })}
         >
           <Grid3X3 />
           <span>Custom grid</span>
@@ -140,7 +147,7 @@ export function LayoutOptions({
             integer
             min={1}
             max={10}
-            value={layout.cols}
+            value={custom.cols}
             set={(v) => update('cols', v)}
           />
           <NumberField
@@ -148,11 +155,11 @@ export function LayoutOptions({
             integer
             min={1}
             max={10}
-            value={layout.rows}
+            value={custom.rows}
             set={(v) => update('rows', v)}
           />
-          <NumberField label="Print W (in)" value={layout.w} set={(v) => update('w', v)} />
-          <NumberField label="Print H (in)" value={layout.h} set={(v) => update('h', v)} />
+          <NumberField label="Print W (in)" value={custom.w} set={(v) => update('w', v)} />
+          <NumberField label="Print H (in)" value={custom.h} set={(v) => update('h', v)} />
         </div>
       )}
     </>

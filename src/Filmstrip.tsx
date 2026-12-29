@@ -3,15 +3,14 @@ import { Grid2X2, Plus } from 'lucide-preact'
 import { memo } from 'preact/compat'
 import { Picture } from './Picture'
 import { IconButton, bounds } from './ui'
-import type { Area, Page, Project } from './model'
+import { viewPage, type Area, type Page, type Project } from './model'
 
 const PageThumbnail = memo(function Thumbnail({ page, width, height }: { page: Page } & Area) {
+  const view = viewPage({ width, height }, page)
   return (
-    <div class="mini" style={{ aspectRatio: String(width / height) }}>
-      {page.slots.map((s) => (
-        <div style={bounds({ width, height }, s)}>
-          {s.frame && <Picture small id={s.frame.id} crop={s.frame} />}
-        </div>
+    <div class="mini" style={{ aspectRatio: String(view.width / view.height) }}>
+      {view.slots.map((s) => (
+        <div style={bounds(view, s)}>{s.frame && <Picture small id={s.frame.id} crop={s.frame} />}</div>
       ))}
     </div>
   )
@@ -31,16 +30,19 @@ export function Filmstrip({
   append?: () => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const orientations = visible.map((n) => Number(!!album.pages[n - 1].turned)).join('')
   useEffect(() => {
-    const selected = ref.current?.querySelector<HTMLButtonElement>('[aria-current=true]')
-    if (selected && overview) {
-      const wrap = ref.current!
-      const x = selected.offsetLeft - wrap.scrollLeft
-      if (x < 0 || x + selected.offsetWidth * visible.length > wrap.clientWidth) {
-        wrap.scrollLeft = selected.offsetLeft - wrap.clientWidth / 2 + selected.offsetWidth
-      }
+    const wrap = ref.current
+    if (!wrap || !overview) return
+    const selection = wrap.querySelectorAll<HTMLButtonElement>('[aria-current=true]')
+    if (!selection.length) return
+    const start = selection[0].offsetLeft
+    const last = selection[selection.length - 1]
+    const end = last.offsetLeft + last.offsetWidth
+    if (start < wrap.scrollLeft || end > wrap.scrollLeft + wrap.clientWidth) {
+      wrap.scrollLeft = (start + end - wrap.clientWidth) / 2
     }
-  }, [visible[0], visible.length, !!overview])
+  }, [visible[0], orientations, !!overview, album.width, album.height])
 
   return (
     <div class={overview ? 'filmstrip' : 'overview'}>

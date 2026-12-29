@@ -1,5 +1,14 @@
 import { useState } from 'preact/hooks'
-import { ArrowLeftRight, Check, RotateCcw } from 'lucide-preact'
+import {
+  ArrowLeftRight,
+  Check,
+  RotateCcw,
+  RotateCw,
+  FlipHorizontal2,
+  FlipVertical2,
+  RectangleHorizontal,
+  RectangleVertical,
+} from 'lucide-preact'
 import {
   arrange,
   changeLayout,
@@ -10,7 +19,10 @@ import {
   setPage,
   setSlot,
   sizeOf,
-  slotAt,
+  toPhysicalSlot,
+  turnPhoto,
+  viewPage,
+  panAxes,
   type Layout,
   type Position,
   type Project,
@@ -18,7 +30,7 @@ import {
 } from './model'
 import { Picture } from './Picture'
 import { LayoutOptions } from './Settings'
-import { Modal, NumberField, bounds } from './ui'
+import { IconButton, Modal, NumberField, bounds } from './ui'
 
 type ToolProps = { album: Project; edit: (p: Project) => void; close: () => void }
 export function LayoutDialog({
@@ -30,7 +42,12 @@ export function LayoutDialog({
 }: ToolProps & { initial: number; numbers: number[] }) {
   const [page, setPageNo] = useState(initial)
   const old = album.pages[page - 1]
-  const [layout, select] = useState<Layout>(old.layout)
+  const [choice, select] = useState<Layout>()
+  const layout = choice ?? old.layout
+  const [turned, turn] = useState(!!old.turned)
+  const square = album.width === album.height
+  const originalLandscape = album.width > album.height
+  const landscape = turned !== originalLandscape
   const slots = arrange(album, layout)
   const placed = old.slots.filter((s) => s.frame).length
   const over = placed - (slots?.length ?? 0)
@@ -42,14 +59,28 @@ export function LayoutDialog({
             aria-pressed={page === n}
             onClick={() => {
               setPageNo(n)
-              select(album.pages[n - 1].layout)
+              select(undefined)
+              turn(!!album.pages[n - 1].turned)
             }}
           >
             Page {n}
           </button>
         ))}
       </div>
-      <LayoutOptions area={album} layout={layout} select={select} />
+      <div class="subhead orientation">
+        <b>Orientation</b>
+        <div class="seg">
+          <button aria-pressed={!landscape} onClick={() => turn(originalLandscape)}>
+            <RectangleVertical />
+            {square ? 'Original' : 'Portrait'}
+          </button>
+          <button aria-pressed={landscape} onClick={() => turn(!originalLandscape)}>
+            <RectangleHorizontal />
+            {square ? '90° turn' : 'Landscape'}
+          </button>
+        </div>
+      </div>
+      <LayoutOptions area={album} layout={layout} select={select} turned={turned} />
       {!slots ? (
         <p class="warning">These prints won’t fit this page.</p>
       ) : over > 0 ? (
@@ -84,7 +115,8 @@ export function LayoutDialog({
           class="primary"
           disabled={!slots}
           onClick={() => {
-            edit(setPage(album, page, changeLayout(album, layout, old)))
+            const updated = choice ? changeLayout(album, layout, old) : old
+            edit(setPage(album, page, { ...updated, turned }))
             close()
           }}
         >
@@ -96,10 +128,12 @@ export function LayoutDialog({
 }
 
 export function PrintDialog({ album, edit, position, close }: ToolProps & { position: Position }) {
-  const initial = slotAt(album, position)
+  const page = album.pages[position.page - 1]
+  const view = viewPage(album, page)
+  const initial = view.slots[position.index]
   const [s, set] = useState<Slot>(initial)
-  const others = album.pages[position.page - 1].slots.filter((o) => o !== initial)
-  const valid = fits(album, s, others)
+  const others = view.slots.filter((o) => o !== initial)
+  const valid = fits(view, s, others)
   const crop = s.frame
   const geometry = ['x', 'y', 'w', 'h'] as const
   const changed = geometry.some((k) => initial[k] !== s[k])
@@ -108,8 +142,8 @@ export function PrintDialog({ album, edit, position, close }: ToolProps & { posi
       ...s,
       w,
       h,
-      x: round(clamp(initial.x + (initial.w - w) / 2, 0, Math.max(0, album.width - w))),
-      y: round(clamp(initial.y + (initial.h - h) / 2, 0, Math.max(0, album.height - h))),
+      x: round(clamp(initial.x + (initial.w - w) / 2, 0, Math.max(0, view.width - w))),
+      y: round(clamp(initial.y + (initial.h - h) / 2, 0, Math.max(0, view.height - h))),
     })
   }
   return (
@@ -118,7 +152,7 @@ export function PrintDialog({ album, edit, position, close }: ToolProps & { posi
         onSubmit={(e) => {
           e.preventDefault()
           if (valid) {
-            edit(setSlot(album, position, s, changed))
+            edit(setSlot(album, position, toPhysicalSlot(album, page, s), changed))
             close()
           }
         }}
@@ -128,18 +162,18 @@ export function PrintDialog({ album, edit, position, close }: ToolProps & { posi
             <div
               class="mini"
               style={{
-                aspectRatio: String(album.width / album.height),
-                width: 'min(100%, ' + (270 * album.width) / album.height + 'px)',
+                aspectRatio: String(view.width / view.height),
+                width: 'min(100%, ' + (270 * view.width) / view.height + 'px)',
               }}
             >
               {others.map((o) => (
-                <div style={bounds(album, o)}>
+                <div style={bounds(view, o)}>
                   {o.frame && <Picture id={o.frame.id} small crop={o.frame} />}
                 </div>
               ))}
               <div
                 class={'movable' + (valid ? '' : ' invalid')}
-                style={bounds(album, s)}
+                style={bounds(view, s)}
                 onPointerDown={(e) => {
                   const node = e.currentTarget
                   const rect = node.parentElement!.getBoundingClientRect()
@@ -149,14 +183,14 @@ export function PrintDialog({ album, edit, position, close }: ToolProps & { posi
                   node.onpointermove = (event) => {
                     if (!node.hasPointerCapture(event.pointerId)) return
                     const x = clamp(
-                      s.x + ((event.clientX - startX) * album.width) / rect.width,
+                      s.x + ((event.clientX - startX) * view.width) / rect.width,
                       0,
-                      Math.max(0, album.width - s.w),
+                      Math.max(0, view.width - s.w),
                     )
                     const y = clamp(
-                      s.y + ((event.clientY - startY) * album.height) / rect.height,
+                      s.y + ((event.clientY - startY) * view.height) / rect.height,
                       0,
-                      Math.max(0, album.height - s.h),
+                      Math.max(0, view.height - s.h),
                     )
                     set({ ...s, x: round(x), y: round(y) })
                   }
@@ -199,7 +233,8 @@ export function PrintDialog({ album, edit, position, close }: ToolProps & { posi
               <button
                 type="button"
                 class="secondary swap"
-                title="Swap width and height"
+                aria-label="Swap print width and height"
+                title="Swap print width and height"
                 onClick={() => resize(s.h, s.w)}
               >
                 <ArrowLeftRight />
@@ -211,8 +246,38 @@ export function PrintDialog({ album, edit, position, close }: ToolProps & { posi
             </div>
             {crop && (
               <section>
-                <b>Photo crop</b>
-                {(['zoom', 'panX', 'panY'] as const).map((key, i) => (
+                <div class="subhead photo-tools">
+                  <b>Photo</b>
+                  <div class="row">
+                    <IconButton
+                      label="Rotate photo anticlockwise"
+                      onClick={() => set({ ...s, frame: turnPhoto(crop, -90) })}
+                    >
+                      <RotateCcw />
+                    </IconButton>
+                    <IconButton
+                      label="Rotate photo clockwise"
+                      onClick={() => set({ ...s, frame: turnPhoto(crop, 90) })}
+                    >
+                      <RotateCw />
+                    </IconButton>
+                    <IconButton
+                      label="Flip horizontally"
+                      aria-pressed={!!crop.flipX}
+                      onClick={() => set({ ...s, frame: { ...crop, flipX: !crop.flipX } })}
+                    >
+                      <FlipHorizontal2 />
+                    </IconButton>
+                    <IconButton
+                      label="Flip vertically"
+                      aria-pressed={!!crop.flipY}
+                      onClick={() => set({ ...s, frame: { ...crop, flipY: !crop.flipY } })}
+                    >
+                      <FlipVertical2 />
+                    </IconButton>
+                  </div>
+                </div>
+                {([['zoom', false], ...panAxes(crop)] as const).map(([key, reverse], i) => (
                   <label class="slider">
                     {['Zoom', 'Horizontal', 'Vertical'][i]}
                     <input
@@ -220,9 +285,17 @@ export function PrintDialog({ album, edit, position, close }: ToolProps & { posi
                       min={i ? 0 : 1}
                       max={i ? 100 : 3}
                       step={i ? 1 : 0.01}
-                      value={crop[key]}
+                      value={reverse ? 100 - crop[key] : crop[key]}
                       onInput={(e) =>
-                        set({ ...s, frame: { ...crop, [key]: e.currentTarget.valueAsNumber } })
+                        set({
+                          ...s,
+                          frame: {
+                            ...crop,
+                            [key]: reverse
+                              ? 100 - e.currentTarget.valueAsNumber
+                              : e.currentTarget.valueAsNumber,
+                          },
+                        })
                       }
                     />
                   </label>

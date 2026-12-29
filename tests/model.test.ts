@@ -1,6 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { arrange, spread } from '../src/model.ts'
+import {
+  arrange,
+  spread,
+  changeLayout,
+  place,
+  frame,
+  manifest,
+  fits,
+  fill,
+  configure,
+  viewPage,
+  toPhysicalSlot,
+  turnPhoto,
+  panAxes,
+  type Project,
+} from '../src/model.ts'
 
 const area = { width: 10, height: 13 }
 test('WHSmith layouts centre actual print sizes on a 10 × 13 side', () => {
@@ -40,9 +55,6 @@ test('odd physical pages are on the right, covers have no imaginary neighbour', 
   assert.deepEqual(spread(50, 50), [50])
   assert.deepEqual(spread(1, 1), [1])
 })
-
-import { changeLayout, place, frame, manifest, fits, fill, configure } from '../src/model.ts'
-import type { Project } from '../src/model.ts'
 
 function example(): Project {
   return {
@@ -108,4 +120,64 @@ test('reconfigure blank pages, retain placed prints, refuse impossible reflows',
   )
   assert.equal(updated[1].slots[0].frame?.id, 'a')
   assert.equal(configure(p, { ...config, layout: 'four', width: 8 }), null)
+})
+
+test('turning one side rotates four slots within the same sheet and keeps photos upright', () => {
+  const album = place(example(), a, 'a')
+  const page = { ...album.pages[0], turned: true }
+  const view = viewPage(area, page)
+  assert.deepEqual([view.width, view.height], [13, 10])
+  assert.deepEqual(
+    view.slots.map((s) => [s.x, s.y, s.w, s.h]),
+    [
+      [6.625, 0.875, 6, 4],
+      [6.625, 5.125, 6, 4],
+      [0.375, 0.875, 6, 4],
+      [0.375, 5.125, 6, 4],
+    ],
+  )
+  assert.deepEqual(view.slots[2].frame, frame('a'))
+  assert.deepEqual(
+    view.slots.map((s) => toPhysicalSlot(area, page, s)),
+    album.pages[0].slots,
+  )
+  const turned = { ...album, pages: [page, album.pages[1]] }
+  const print = manifest(turned)[0]
+  assert.deepEqual([print.slot.w, print.slot.h, print.size], [6, 4, '6 × 4'])
+  assert.equal(viewPage(turned, turned.pages[1]).width, 10)
+})
+
+test('rotation follows the selected crop and keeps the controls relative to the viewer', () => {
+  const initial = { ...frame('a'), panX: 30, panY: 65, zoom: 1.6, flipX: true }
+  const right = turnPhoto(initial, 90)
+  assert.equal(right.rotation, 90)
+  assert.equal(right.flipY, true)
+  assert.deepEqual(panAxes(right), [
+    ['panY', true],
+    ['panX', true],
+  ])
+  assert.equal(right.zoom, 1.6)
+  const left = turnPhoto(right, -90)
+  assert.equal(left.rotation, 0)
+  assert.equal(left.flipX, true)
+  assert.equal(left.panX, 30)
+  assert.equal(left.panY, 65)
+  assert.equal(turnPhoto(frame('b'), -90).rotation, 270)
+  assert.equal(turnPhoto({ ...right, rotation: 270 }, 90).rotation, 0)
+})
+
+test('manual edits on a turned page still fit the physical sheet after changing the album size', () => {
+  const p = example()
+  const page = { ...p.pages[0], turned: true, manual: true }
+  const moved = { x: 6.75, y: 1, w: 6, h: 4, frame: frame('b') }
+  const physical = toPhysicalSlot(area, page, moved)
+  assert.deepEqual(physical, { x: 1, y: 0.25, w: 4, h: 6, frame: frame('b') })
+  p.pages[0] = { ...page, slots: [physical] }
+  assert.equal(
+    configure(p, { width: 10, height: 6, layout: { w: 2, h: 2, rows: 1, cols: 1 }, count: 1 }),
+    null,
+  )
+  const resized = configure(p, { width: 10, height: 14, layout: 'four', count: 1 })![0]
+  assert.equal(resized.turned, true)
+  assert.deepEqual(viewPage({ width: 10, height: 14 }, resized).slots[0], { ...moved, x: 7.75 })
 })

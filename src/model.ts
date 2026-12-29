@@ -20,6 +20,9 @@ export interface Frame {
   panX: number
   panY: number
   zoom: number
+  rotation?: number
+  flipX?: boolean
+  flipY?: boolean
 }
 export interface Slot {
   x: number
@@ -32,6 +35,7 @@ export interface Page {
   layout: Layout
   slots: Slot[]
   manual?: boolean
+  turned?: boolean
 }
 export interface Photo {
   id: string
@@ -55,10 +59,72 @@ export const round = (value: number) => Math.round(value * 10000) / 10000
 export const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v))
 export const frame = (id: string): Frame => ({ id, panX: 50, panY: 50, zoom: 1 })
 
+export function turnPhoto(photo: Frame, degrees: 90 | -90): Frame {
+  return {
+    ...photo,
+    rotation: ((photo.rotation ?? 0) + degrees + 360) % 360,
+    flipX: photo.flipY,
+    flipY: photo.flipX,
+  }
+}
+
+// Crop percentages stay attached to the original image. Each slider needs
+// the source axis and whether its direction is reversed on screen.
+export function panAxes({
+  rotation = 0,
+  flipX = false,
+  flipY = false,
+}: Frame): ['panX' | 'panY', boolean][] {
+  switch (rotation) {
+    case 90:
+      return [
+        ['panY', !flipX],
+        ['panX', flipY],
+      ]
+    case 180:
+      return [
+        ['panX', !flipX],
+        ['panY', !flipY],
+      ]
+    case 270:
+      return [
+        ['panY', flipX],
+        ['panX', !flipY],
+      ]
+    default:
+      return [
+        ['panX', flipX],
+        ['panY', flipY],
+      ]
+  }
+}
+
 // Pages are numbered from 1 on the outside. Slots are zero-indexed.
 export function spread(page: number, count: number) {
   const left = page - (page % 2)
   return [left, left + 1].filter((n) => n > 0 && n <= count)
+}
+
+// Store slots in the album's original coordinates. Turn the sheet clockwise
+// for viewing, keeping each photo upright and each slot's index stable.
+export function viewPage({ width, height }: Area, { slots, turned }: Pick<Page, 'turned' | 'slots'>) {
+  if (!turned) return { width, height, slots }
+  return {
+    width: height,
+    height: width,
+    slots: slots.map((s) => ({
+      ...s,
+      x: round(height - s.y - s.h),
+      y: s.x,
+      w: s.h,
+      h: s.w,
+    })),
+  }
+}
+
+export function toPhysicalSlot({ height }: Area, page: Page, s: Slot): Slot {
+  if (!page.turned) return s
+  return { ...s, x: s.y, y: round(height - s.x - s.w), w: s.h, h: s.w }
 }
 
 const grids = {
@@ -117,7 +183,7 @@ export function changeLayout(area: Area, layout: Layout, old?: Page): Page {
   if (!slots) throw Error('Prints do not fit this page')
   const placed = old?.slots.flatMap((s) => (s.frame ? [s.frame] : [])) ?? []
   slots.forEach((s, i) => (s.frame = placed[i]))
-  return { layout, slots }
+  return { layout, slots, turned: old?.turned }
 }
 
 export type Config = Area & { layout: Layout; count: number }
@@ -131,7 +197,7 @@ export function configure(p: Project | undefined, settings: Config): Page[] | nu
       !old ||
       (!old.slots.some((s) => s.frame) && JSON.stringify(p?.layout) !== JSON.stringify(layout))
     ) {
-      pages.push(changeLayout(settings, layout))
+      pages.push(changeLayout(settings, layout, old))
     } else if (p?.width === settings.width && p.height === settings.height) {
       pages.push(old)
     } else if (old.manual) {
@@ -139,7 +205,7 @@ export function configure(p: Project | undefined, settings: Config): Page[] | nu
       pages.push(old)
     } else {
       if (!arrange(settings, old.layout)) return null
-      const next = changeLayout(settings, old.layout)
+      const next = changeLayout(settings, old.layout, old)
       next.slots.forEach((s, i) => (s.frame = old.slots[i].frame))
       pages.push(next)
     }
@@ -177,7 +243,7 @@ export function sizeOf({ w, h }: Slot) {
 export function manifest(p: Project) {
   const photos = new Map(p.photos.map((photo) => [photo.id, photo]))
   return p.pages.flatMap((page, i) =>
-    page.slots.flatMap((s, index) => {
+    viewPage(p, page).slots.flatMap((s, index) => {
       if (!s.frame) return []
       const photo = photos.get(s.frame.id)!
       return [{ ...photo, page: i + 1, index, size: sizeOf(s), slot: s }]
