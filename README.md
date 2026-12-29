@@ -2,6 +2,8 @@
 
 Folio helps you decide which photos to print, how big to print them, and where to put them. It runs locally in a browser. See the [project brief](docs/briefs/album-planner.md) for assumptions and acceptance checks.
 
+![Folio showing pages 4 and 5 of Italian Summer, with a photo library on the left and page thumbnails below the open album.](docs/italian-summer.jpg)
+
 ## Start
 
 Use Node.js 24 and a recent browser. After checkout, run `npm ci` once. Run `npm run dev` and open [Folio on this computer](http://127.0.0.1:5173/). For the smaller production build run `npm run build` and then `npm run preview` instead. Both use the same local address. Stop the server with Ctrl+C.
