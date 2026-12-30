@@ -22,6 +22,7 @@ import {
   clamp,
   fill,
   manifest,
+  movePage,
   place,
   sizeOf,
   slotAt,
@@ -49,10 +50,18 @@ const same = (a: Position, b: Position) => a.page === b.page && a.index === b.in
 
 export function Editor({ album, edit, preview, add, notify, ...library }: EditorProps) {
   const count = album.pages.length
-  const [page, go] = useState(
-    () => Number(localStorage.getItem('page:' + album.id)) || (album.id === 'sample' ? 4 : 1),
-  )
-  const active = clamp(page, 1, count)
+  const [cursor, setCursor] = useState(() => {
+    const saved = Number(localStorage.getItem('page:' + album.id))
+    const n = clamp(saved || (album.id === 'sample' ? 4 : 1), 1, count)
+    return { n, pages: album.pages }
+  })
+  // Undo and redo reuse whole pages when changing their order. An edit
+  // that replaces a page instead keeps its number.
+  function currentNumber(n: number) {
+    if (cursor.pages === album.pages) return n
+    return album.pages.indexOf(cursor.pages[n - 1]) + 1 || n
+  }
+  const active = Math.min(currentNumber(cursor.n), count)
   const visible = spread(active, count)
   const [sizes, toggle] = useState(false)
   const [scale, setScale] = useState(100)
@@ -79,6 +88,9 @@ export function Editor({ album, edit, preview, add, notify, ...library }: Editor
     next = visible.at(-1)! + 1
   const busy = !!library.progress
 
+  function go(n: number, project = album) {
+    setCursor({ n, pages: project.pages })
+  }
   function navigate(n: number) {
     go(clamp(n, 1, count))
     showOverview(false)
@@ -87,6 +99,12 @@ export function Editor({ album, edit, preview, add, notify, ...library }: Editor
   function apply(p: Project) {
     edit(p)
     select(undefined)
+  }
+  function move(from: number, to: number) {
+    const next = movePage(album, from, to)
+    if (next === album) return
+    apply(next)
+    go(to, next)
   }
   function rotatePage(n: number) {
     const page = album.pages[n - 1]
@@ -142,10 +160,16 @@ export function Editor({ album, edit, preview, add, notify, ...library }: Editor
     setOver(undefined)
     setDropping(false)
   }
+  useLayoutEffect(() => {
+    if (cursor.pages === album.pages) return
+    if (typeof selection === 'object' && currentNumber(selection.page) !== selection.page) {
+      select(undefined)
+    }
+    go(active)
+  }, [album.pages])
   useEffect(() => {
     localStorage.setItem('page:' + album.id, String(active))
-    if (page !== active) go(active)
-  }, [active, page])
+  }, [active])
   useEffect(() => {
     select(undefined)
     setScale(100)
@@ -162,7 +186,7 @@ export function Editor({ album, edit, preview, add, notify, ...library }: Editor
     window.addEventListener('keydown', keys)
     return () => window.removeEventListener('keydown', keys)
   })
-  const film = { album, visible, navigate }
+  const film = { album, active, visible, navigate, move }
   return (
     <main
       class="editor"
@@ -401,8 +425,9 @@ export function Editor({ album, edit, preview, add, notify, ...library }: Editor
             {...film}
             overview={() => showOverview(true)}
             append={() => {
-              apply({ ...album, pages: [...album.pages, changeLayout(album, album.layout)] })
-              go(count + 1)
+              const next = { ...album, pages: [...album.pages, changeLayout(album, album.layout)] }
+              apply(next)
+              go(count + 1, next)
             }}
           />
         )}

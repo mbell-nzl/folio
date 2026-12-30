@@ -216,6 +216,16 @@ export function configure(p: Project | undefined, settings: Config): Page[] | nu
 export function setPage(p: Project, n: number, page: Page) {
   return { ...p, pages: p.pages.with(n - 1, page) }
 }
+
+// Both numbers refer to the page's position, before and after the move.
+export function movePage(p: Project, from: number, to: number) {
+  if (from === to || !p.pages[from - 1] || !p.pages[to - 1]) return p
+  const pages = p.pages.slice()
+  const [page] = pages.splice(from - 1, 1)
+  pages.splice(to - 1, 0, page)
+  return { ...p, pages }
+}
+
 export const slotAt = (p: Project, pos: Position) => p.pages[pos.page - 1].slots[pos.index]
 export function setSlot(p: Project, pos: Position, slot: Slot, manual = false) {
   const page = p.pages[pos.page - 1]

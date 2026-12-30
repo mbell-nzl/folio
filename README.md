@@ -18,7 +18,10 @@ Use the same address and browser profile each time. Projects, placements and com
 4. Heart the photos you must include. For a larger view, hover over a thumbnail or tap it, then choose the expand icon. Use the left and right arrow keys to review your collection and **F** to toggle a favourite. A blue tick means the photo is already placed.
 5. Drag a photo onto a slot or select one and tap the other. Drop a new photo over a placed one to replace it. Select two placed photos to swap. Select a placed photo, turn a page, then choose a new slot to move it. **Auto-fill** fills empty slots on the visible spread with unused favourites first, followed by unused candidates in import order.
 6. Choose the **Page …** control below either page to change its layout. Extra photos return to the library. Select a print and **Edit print** to change its size, orientation, position or crop. Drag it within the small page diagram for precise placement. **Show sizes** overlays the dimensions. Backspace or Delete removes a selected placement. Ctrl/Cmd+Z undoes an edit and Shift+Ctrl/Cmd+Z redoes it.
-7. Use **All pages** to jump to a page, the arrow keys to turn pages and **Preview** to check a spread. **Print list** groups totals by size and flags missed favourites. Print the checklist or download the CSV. Each placement is one copy. Match the crop on the original at the print lab.
+7. Drag a page thumbnail in the bottom strip or **All pages**. The blue line shows where the page will go. The whole layout moves with it and the pages in between shift along. To move a page by number, open **All pages**, enter the current and destination page numbers and choose **Move**.
+8. Click a thumbnail to jump to a page, use the arrow keys to turn pages and choose **Preview** to check a spread. **Print list** groups totals by size and flags missed favourites. Print the checklist or download the CSV. Each placement is one copy. Match the crop on the original at the print lab.
+
+For a single 10 × 12 inch photo, choose **Page … → Custom grid** on a page with enough usable space. Set one column, one row, a width of 10 and a height of 12. Place and crop the photo, then drag the page to try it beside different photos.
 
 ## Rotate pages and photos
 

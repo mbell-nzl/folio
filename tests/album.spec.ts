@@ -127,8 +127,90 @@ test('custom board rejects impossible sizes and supports one page', async ({ pag
   await create(page)
   await expect(slots(page)).toHaveCount(2)
   await expect(button(page, 'Next spread')).toBeDisabled()
+  await expect(button(page, 'Go to page 1')).toHaveAttribute('draggable', 'false')
   await button(page, 'Add page').click()
   await expect(button(page, 'Page 2 layout')).toBeVisible()
+})
+
+test('dragging a 10 × 12 page shifts its neighbours and follows the print through history and reload', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await button(page, 'Page 4 layout').click()
+  await button(page, 'Custom grid').click()
+  await page.getByLabel('Print W (in)').fill('10')
+  await page.getByLabel('Print H (in)').fill('12')
+  await button(page, 'Apply layout').click()
+  await button(page, 'Rotate page 4').click()
+  await slots(page).first().click()
+  await button(page, 'Rotate photo clockwise').click()
+  const hero = (n: number) => button(page, 'Page ' + n + ', slot 1, placed, 10 × 12 inches')
+  const thumb = (n: number) => button(page, 'Go to page ' + n)
+  const next = await thumb(5).locator('img').first().getAttribute('src')
+  const last = await thumb(8).locator('img').first().getAttribute('src')
+  await thumb(4).dragTo(thumb(8))
+  await expect(hero(8).locator('img')).toHaveAttribute('src', '/demo/7.webp')
+  await expect(thumb(4).locator('img').first()).toHaveAttribute('src', next!)
+  await expect(thumb(7).locator('img').first()).toHaveAttribute('src', last!)
+  await expect(button(page, 'Cancel selection')).toHaveCount(0)
+  await button(page, 'Undo').click()
+  await expect(hero(4)).toBeVisible()
+  await button(page, 'Redo').click()
+  await expect(hero(8)).toBeVisible()
+  await expect(page.getByText('Saved locally')).toBeVisible()
+  await page.reload()
+  await expect(hero(8)).toBeVisible()
+  await button(page, 'Print list').click()
+  const row = page.getByRole('row').filter({ hasText: 'Italy_001.jpg' })
+  await expect(row.getByRole('cell').first()).toHaveText('8 ↻ 90°')
+  await expect(row).toContainText('10 × 12″')
+  await expect(row).toContainText('Rotate 90° CW')
+})
+
+test('All pages supports dragging across rows and moving directly to the last page on a phone', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.goto('/')
+  await button(page, 'All pages').click()
+  const dialog = page.getByRole('dialog')
+  const thumb = (n: number) => dialog.getByRole('button', { name: 'Go to page ' + n, exact: true })
+  await thumb(4).dragTo(thumb(1))
+  await expect(thumb(1).locator('img')).toHaveAttribute('src', '/demo/thumb/7.jpg')
+  await expect(dialog.getByLabel('Move page')).toHaveValue('1')
+  await dialog.getByLabel('Destination page').fill('50')
+  await button(page, 'Move').click()
+  await expect(thumb(50)).toBeInViewport()
+  await expect(thumb(50).locator('img')).toHaveAttribute('src', '/demo/thumb/7.jpg')
+  await thumb(50).click()
+  await expect(slots(page)).toHaveCount(1)
+  await expect(slots(page).locator('img')).toHaveAttribute('src', '/demo/7.webp')
+  await button(page, 'Undo').click()
+  await expect(button(page, 'Page 1 layout')).toBeVisible()
+})
+
+test('page drops respect insertion edges and ignore photo drags, cancelled moves and unchanged order', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const thumb = (n: number) => button(page, 'Go to page ' + n)
+  const leftEdge = { targetPosition: { x: 3, y: 20 } }
+  await button(page, 'Select Italy_001.jpg').dragTo(thumb(2))
+  await thumb(4).dragTo(slots(page).first())
+  await thumb(4).dragTo(thumb(5), leftEdge)
+  await expect(button(page, 'Undo')).toBeDisabled()
+  await thumb(4).dragTo(thumb(7), leftEdge)
+  await expect(thumb(6).locator('img')).toHaveAttribute('src', '/demo/thumb/7.jpg')
+  await expect(thumb(7).locator('img')).toHaveAttribute('src', '/demo/thumb/45.jpg')
+  await expect(page.locator('[data-insert], .moving')).toHaveCount(0)
+
+  // A selected print can stay selected while browsing a different spread.
+  await slots(page).first().click()
+  await thumb(10).click()
+  await expect(button(page, 'Edit print')).toBeVisible()
+  await button(page, 'Undo').click()
+  await expect(button(page, 'Cancel selection')).toHaveCount(0)
+  await expect(button(page, 'Page 10 layout')).toBeVisible()
 })
 
 test('phone can change one page without altering its neighbour and place by tap', async ({ page }) => {

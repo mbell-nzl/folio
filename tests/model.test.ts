@@ -4,6 +4,7 @@ import {
   arrange,
   spread,
   changeLayout,
+  movePage,
   place,
   frame,
   manifest,
@@ -69,6 +70,33 @@ function example(): Project {
 }
 const a = { page: 1, index: 2 },
   b = { page: 2, index: 0 }
+
+test('moving a hero page shifts its neighbours and preserves the complete layout and print order', () => {
+  const p = place(place(example(), a, 'a'), b, 'b')
+  const [first, second] = p.pages
+  const hero = changeLayout(area, { cols: 1, rows: 1, w: 10, h: 12 })
+  hero.turned = true
+  hero.manual = true
+  hero.slots[0] = { x: 0, y: 1, w: 10, h: 12, frame: { ...frame('c'), zoom: 1.5, rotation: 90 } }
+  p.pages.push(hero)
+
+  const moved = movePage(p, 3, 1)
+  assert.deepEqual(p.pages, [first, second, hero])
+  assert.deepEqual(moved.pages, [hero, first, second])
+  assert.equal(moved.pages[0], hero)
+  assert.deepEqual(
+    manifest(moved).map((print) => [print.page, print.name, print.size]),
+    [
+      [1, 'c.jpg', '10 × 12'],
+      [2, 'a.jpg', '6 × 4'],
+      [3, 'b.jpg', '6 × 9'],
+    ],
+  )
+  assert.deepEqual(movePage(moved, 1, 3), p)
+  assert.equal(movePage(p, 2, 2), p)
+  assert.equal(movePage(p, 0, 2), p)
+  assert.equal(movePage(p, 2, 4), p)
+})
 
 test('drop swaps photos across pages, keeps originals and counts duplicate prints', () => {
   const p = place(place(example(), a, 'a'), b, 'b')
